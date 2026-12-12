@@ -1075,6 +1075,8 @@ public final class CompanionEntity extends PathfinderMob implements Container {
     public void beginObtain(String item) { bag.beginObtain(item); }
     /** What the running obtain order itself brought, never what the bag held before it. */
     public int obtainGathered(String item) { return bag.obtainGathered(item); }
+    /** What an ore order really promises, from the bag, the drops on the ground and the ore blocks about him (CompanionWork). */
+    public int orePromise(String item, int count) { return work.orePromise(item, count); }
     /** What the world about him really gives of the item by the one reach answer (CompanionReach); null where it is not about blocks. */
     public CompanionReach.Available obtainAvailable(String item) {
         if (!(level() instanceof ServerLevel level)) return null;
