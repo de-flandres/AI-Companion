@@ -47,6 +47,7 @@ public final class CompanionWork {
     final CompanionOreMining oreMining = new CompanionOreMining(this);
     final CompanionRoute route = new CompanionRoute(this);
     final CompanionComeBack comeBack = new CompanionComeBack(this);
+    CompanionRoomEntry roomEntry;
     final CompanionChests chests = new CompanionChests(this);
     final CompanionSorting sorting = new CompanionSorting(this);
     final CompanionFurnaces furnaces = new CompanionFurnaces(this);
@@ -207,7 +208,7 @@ public final class CompanionWork {
     /** mine_ore: one kind, counted in ore blocks broken; the drop gained is reported from the bag. */
     public static final int MAX_ORE = 16;
     CompanionOre.Kind ore;
-    int oreWanted, oreMined, oreFound, oreUnreachable, orePickaxeAttempts;
+    int oreWanted, oreMined, oreDropsBefore, oreFound, oreUnreachable, orePickaxeAttempts;
     boolean oreDone, oreChoosing, oreLootRetried, stoneLootRetried;
     /** Ticks the finished mine waited for its own drop to reach the bag: bounded, so a drop it cannot get ends the order honestly. */
     int oreLootWait;
@@ -381,7 +382,7 @@ public final class CompanionWork {
     boolean allowsRouteRecovery() {
         // Inside our own stair descent, walls around and the next cell above are the plan, not a trap. The generic
         // escape used to fill those stairs with soil and break their steps. It acts only once the walk back is confirmed gone.
-        if (survey != null || guide != null || caveExit != null || rowing != null) return false;
+        if (survey != null || guide != null || caveExit != null || rowing != null || roomEntry != null) return false;
         if (isActive() && phase == Phase.MINE && !quarrySupports.isEmpty() && !returnRouteBlocked) return false;
         // The own ore tunnel is the same: its walls are not a trap, and the way back is the tunnel itself.
         if (isActive() && phase == Phase.ORE && oreExit != null) return false;
@@ -615,6 +616,7 @@ public final class CompanionWork {
                 job = Job.PLACE_CHEST; phase = Phase.STORE;
             }
             case "come" -> { job = Job.COME; phase = Phase.RETURN; }
+            case "enter_room" -> { var refusal = CompanionRoomEntry.begin(this, level); if (refusal != null) return refusal; }
             case "walk_heading" -> { var refusal = beginCourse(item, count); if (refusal != null) return refusal; }
             case "fill_bucket" -> { CompanionActionResult refusal = owner.waterFill.begin(count, CompanionEvents.goalDispatching()); if (refusal != null) return refusal; job = Job.WATER; phase = Phase.WATER; }
             case "gather_block" -> { CompanionActionResult refusal = picking.begin(item, count); if (refusal != null) return refusal; job = Job.BLOCK; phase = Phase.BLOCK; }
@@ -632,7 +634,7 @@ public final class CompanionWork {
             case "compost_meal" -> { CompanionActionResult refusal = composting.begin(item, count, true); if (refusal != null) return refusal; job = Job.COMPOST; phase = Phase.COMPOST; }
             case "disenchant_item" -> { CompanionActionResult refusal = grinding.begin(item, count); if (refusal != null) return refusal; job = Job.GRIND; phase = Phase.GRIND; }
             case "give_items" -> {
-                if (!"logs".equals(item) && !"food".equals(item) && (ResourceLocation.tryParse(item) == null || !BuiltInRegistries.ITEM.containsKey(ResourceLocation.parse(item))))
+                if (!"logs".equals(item) && !"food".equals(item) && !"all".equals(item) && (ResourceLocation.tryParse(item) == null || !BuiltInRegistries.ITEM.containsKey(ResourceLocation.parse(item))))
                     return CompanionActionResult.failed("Не понял, какой предмет отдать.");
                 job = Job.GIVE; phase = Phase.HAND;
             }
@@ -766,13 +768,13 @@ public final class CompanionWork {
         }
         requestedItem = action.equals("place_chest") ? "minecraft:chest" : item == null ? "" : action.equals("build_house") ? CompanionBuildPlacement.Site.nameOf(item) : item;
         requestedCount = count;
-        if (job == Job.TAKE && "all".equals(item)) requestedCount = 27 * 64;
+        if ((job == Job.TAKE || job == Job.GIVE) && "all".equals(item)) requestedCount = 27 * 64;
         gathered = woodAttempts = craftAttempts = transferred = newChests = 0;
         stoneCollectedBefore = owner.collectedStone(); lastHarvestStand = null;
         // Gathering wood, finishing its crown, collecting drops, returning and crafting are
         // real prerequisite stages. A single three-minute budget used to expire before mining began.
-        if (job != Job.COURSE) deadline = level.getGameTime() + 20L * (job == Job.CHORE && chores.fishes() ? CompanionFishing.LIMIT_SECONDS + 60 : job == Job.SCOUT ? CompanionScouting.WORK_SECONDS : job == Job.TRADE ? CompanionTrading.WORK_SECONDS : 600);
-        rejected.clear(); triedChests.clear(); chests.unreachable = null; stoneCandidates = null; stoneLootRetried = false;
+        if (job != Job.COURSE) deadline = level.getGameTime() + 20L * (job == Job.CHORE && chores.fishes() ? CompanionFishing.LIMIT_SECONDS + 60 : job == Job.SCOUT ? CompanionScouting.WORK_SECONDS : job == Job.TRADE ? CompanionTrading.WORK_SECONDS : roomEntry != null ? CompanionRoomEntry.LIMIT_SECONDS : 600);
+        rejected.clear(); triedChests.clear(); chests.unreachable = chests.lidShut = null; stoneCandidates = null; stoneLootRetried = false;
         lots.clear(); triedFurnaces.clear(); heading = furnaceRoom = null; ownFurnaceFailed = furnacesShort = smokerTried = false; furnacesPlaced = 0; benchClimbs = benchCutWait = 0; benchCutRescues = -1;
         stoneSearch = null; quarrySoil.clear(); quarryTried = selectingStone = false; exitCell = null; stairs = 0;
         resetTarget();
@@ -783,6 +785,7 @@ public final class CompanionWork {
         oreMined = oreFound = oreUnreachable = orePickaxeAttempts = 0; oreDone = oreChoosing = oreLootRetried = false; oreLootWait = 0;
         oreSearch = null; oreCandidates = null; oreRejected.clear(); oreTunnel.clear(); oreExit = null;
         if (job == Job.ORE) {
+            oreDropsBefore = items.countCarried(ore.drop);
             owner.beginObtain(dropId());
             // A second vein must not turn the first descent into the next job's surface.
             oreExit = owner.autonomy().running() ? owner.autonomy().center() : null;
@@ -825,6 +828,7 @@ public final class CompanionWork {
         if (survey != null) { owner.getNavigation().stop(); survey = null; }
         if (guide != null) { route.stop(); owner.travel().reset(); guide = null; }
         if (caveExit != null) { caveExit.pause(); caveExit = null; }
+        if (roomEntry != null) { owner.getNavigation().stop(); roomEntry = null; }
         if (sample != null) { sample.releaseDrop(); owner.sampleCraftQuestion(0); sample = null; }
         if (rowing != null) { rowing.cancel(); rowing = null; }
         lots.clear(); heading = null; chests.resetTarget();
@@ -854,8 +858,12 @@ public final class CompanionWork {
         gameTarget = null;
     }
 
+    CompanionHouse activeHouse() { return job != Job.HOUSE || awaitingHouse() != null ? null : templateJob ? templateHouse : house; }
     public void tick() {
         if (!(owner.level() instanceof ServerLevel level) || job == null) return;
+        var activeHouse = activeHouse();
+        if (activeHouse != null && activeHouse.pauseIfDismantled(level)) return;
+        if (roomEntry != null) { roomEntry.tick(level); return; }
         if (job == Job.ROW && owner.isPassenger()) return;
         if (job != Job.ROW && level.getGameTime() > deadline) { finish(CompanionActionResult.timeout(job == Job.GUIDE ?
                 "Не успел довести тебя до знакомого места. Остановился." : "Не успел закончить работу. Остановился, вещи у меня.")); return; }
@@ -1209,7 +1217,7 @@ public final class CompanionWork {
             completedId = taskId;
             completedResult = new CompanionActionResult(success, message, result.status(), result.evidence());
         }
-        boolean staying = job == Job.PLACE || job == Job.ROW && !success;
+        boolean staying = job == Job.PLACE || !success && (job == Job.ROW || roomEntry != null);
         cancel();
         // «Иди ко мне» that did not get there leaves him following, still trying, not standing where he got stuck (marathon 23.10); so does the end of a walk he led (#71).
         // A marker is a place he was sent to: he stays there until the next order, not walks back to the player at once.

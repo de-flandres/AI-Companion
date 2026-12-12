@@ -100,6 +100,7 @@ public final class CompanionDialogue {
             case "go_to_place" -> "Ага, иду к метке «" + actions.getFirst().item() + "».";
             case "follow" -> "Буду держаться рядом.";
             case "come" -> "Попробую подойти.";
+            case "enter_room" -> "Попробую зайти к тебе.";
             case "enter_portal" -> "Попробую зайти в портал.";
             case "walk_heading" -> "Веду " + dev.aicompanion.entity.CompanionCourse.where(actions.getFirst().item()) + ". Не отставай.";
             case "wait" -> "Ладно, жду здесь.";
@@ -240,13 +241,14 @@ public final class CompanionDialogue {
             case "hunt_mobs" -> "разобраться с монстрами";
             case "give_wood" -> "отдать тебе дерево";
             case CompanionSampleOrder.ACTION -> "принести «" + itemName(action.item()) + "» ×" + action.count();
-            case "give_items" -> "отдать тебе «" + itemName(action.item()) + "»";
+            case "give_items" -> "all".equals(action.item()) ? "отдать тебе все вещи из сумки" : "отдать тебе «" + itemName(action.item()) + "»";
             case "smelt_items" -> dev.aicompanion.entity.CompanionGame.ANY_MEAT.equals(action.item()) ? "пожарить мясо" : "переплавить «" + itemName(action.item()) + "» ("
                     + (action.count() == PlannedAction.ALL_CARRIED ? "всё, что есть" : action.count() + " шт.") + ")";
             case "tame_horse" -> "найти и приручить лошадь";
             case "ride_horse" -> "сесть на лошадь и ехать за тобой";
             case "dismount_horse" -> "слезть с лошади";
             case "come" -> "подойти к тебе";
+            case "enter_room" -> "зайти к тебе и закрыть дверь";
             case "set_home" -> "запомнить наш дом";
             case "remember_place" -> "запомнить место «" + action.item() + "»";
             case "go_to_place" -> "дойти до метки «" + action.item() + "»";

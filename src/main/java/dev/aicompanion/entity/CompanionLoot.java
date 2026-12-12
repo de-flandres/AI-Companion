@@ -414,7 +414,7 @@ final class CompanionLoot {
     }
     boolean canChase() {
         // A cave guide stays on the way he is showing. Nearby drops still go into the bag on contact.
-        if (owner.work.job == CompanionWork.Job.CAVE_EXIT) return false;
+        if (owner.work.job == CompanionWork.Job.CAVE_EXIT || owner.work.roomEntry != null) return false;
         if (!hasPending() || !owner.canCollectItems() || owner.isRecoveringSupports() || owner.isRecoveringBridge()
                 || owner.isRecoveringDescent()) return false;
         if (!(owner.level() instanceof ServerLevel level)) return false;

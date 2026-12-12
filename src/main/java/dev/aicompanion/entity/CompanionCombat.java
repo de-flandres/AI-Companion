@@ -198,6 +198,15 @@ final class CompanionCombat {
     }
 
     /**
+     * An enderman or a zombified piglin angry at nobody and set on neither him nor the owner: no danger to put his deed off for, as he
+     * would not fight it either (PEACE). A piglin, a brute and a spider stay a danger: they turn on the player as soon as they see him.
+     */
+    boolean calm(LivingEntity entity) {
+        return (entity instanceof net.minecraft.world.entity.monster.EnderMan || entity instanceof net.minecraft.world.entity.monster.ZombifiedPiglin)
+                && ((net.minecraft.world.entity.NeutralMob) entity).getPersistentAngerTarget() == null && !provokes(entity);
+    }
+
+    /**
      * A silverfish with lava near: a hit one wakes the infested blocks round it (ten blocks across, five up and down, where it stands
      * a second later, a few blocks on) and they crumble (Silverfish.SilverfishWakeUpFriendsGoal); one beside lava lets it out — in a stronghold's portal
      * room on the floor by the pool, twice his death in game (24.11). It goes for no one who did not hit it. Asked often, so a part of
@@ -259,6 +268,14 @@ final class CompanionCombat {
         return monster.distanceToSqr(owner) <= 6 * 6 || monster.distanceToSqr(c) <= 4 * 4
                 || hunts && monster.distanceToSqr(owner) <= GUARD_RANGE * GUARD_RANGE;
     }
+    /**
+     * Not a creeper, or one he is fit to fight (CompanionCreeperGuard.willing: health above 12, not after a run of retreats). One he would
+     * not fight is no target of a guard order, a hunt or his sword: the guard leads him off it, and a target would lead him back (CREEP).
+     */
+    boolean fightsCreeper(net.minecraft.world.entity.LivingEntity target) {
+        return !(target instanceof net.minecraft.world.entity.monster.Creeper) || c.creeperGuard.willing();
+    }
+
     /** A flier near the player, while Oleg is near him too: no Monster, so comesForOwner does not see it. */
     boolean fliesAtOwner(net.minecraft.world.entity.LivingEntity target) {
         if (!(c.level() instanceof ServerLevel serverLevel) || c.ownerId == null || c.work.isHunting()
@@ -273,8 +290,8 @@ final class CompanionCombat {
 
     boolean isThreateningOwner(net.minecraft.world.entity.LivingEntity target) {
         if (!(c.level() instanceof ServerLevel serverLevel) || c.ownerId == null || !hostile(target) || !(target instanceof Mob monster)) return false;
-        if (c.work.isHunting()) return c.work.isHuntTarget(target.getUUID());
-        if (!fairTarget(monster, provokes(monster))) return false;
+        if (c.work.isHunting()) return c.work.isHuntTarget(target.getUUID()) && fightsCreeper(monster);
+        if (!fairTarget(monster, provokes(monster)) || !fightsCreeper(monster)) return false;
         ServerPlayer owner = serverLevel.getServer().getPlayerList().getPlayer(c.ownerId);
         return owner != null && owner.level() == c.level()
                 && (monster.getTarget() == owner || monster.getTarget() == c || monster.distanceToSqr(owner) <= 100.0D || monster.distanceToSqr(c) < 36);

@@ -68,12 +68,26 @@ public final class CompanionChatScreen extends Screen {
         String text = input.getValue().trim();
         if (text.isEmpty()) return;
         INPUT_HISTORY.record(text, OpenRouterConfig.CHAT_INPUT_HISTORY.get());
+        input.setValue("");
+        scrollOffset = 0;
+        processPlayerMessage(text);
+    }
+
+    /**
+     * A line the player wrote in the normal Minecraft chat that addressed him (idea KRPEW, #105): the same pipeline
+     * as a line typed in his own chat, without the input field.
+     */
+    static void fromNormalChat(String text) {
+        if (text == null || text.isBlank()) return;
+        processPlayerMessage(text);
+    }
+
+    private static void processPlayerMessage(String text) {
         String trace = CompanionDiagnostics.newTrace();
         CompanionDiagnostics.event(trace, "player_message", "source", "text", "text", text);
         CompanionAmbientClient.playerMessage(text);
         // A message typed while the last answer is still coming used to vanish silently (review 22.10, М8). It is queued,
         // and «ещё отвечает на прошлую просьбу… сделает следом» says so, as for voice.
-        input.setValue("");
         addLine(Component.literal("Ты: " + text).withStyle(ChatFormatting.WHITE));
         if (trySampleCraftReply(text, trace, pendingSampleCraft())) return;
         if (CompanionActivityClient.answer(text, trace)) return;
@@ -91,6 +105,7 @@ public final class CompanionChatScreen extends Screen {
         if (action != null && Minecraft.getInstance().getConnection() != null) {
             if (CompanionGhostPlacement.offer(action)) return;
             if (CompanionLocalCommands.cancelsPlans(action)) CompanionActionExecutor.cancelPendingPlans(trace, CompanionLocalCommands.cancelReason(text, action));
+            OpenRouterClient.recordPlayerOrder(text);
             runLocalCommand(action, trace);
             return;
         }
@@ -638,8 +653,10 @@ public final class CompanionChatScreen extends Screen {
         if (action != null && minecraft.getConnection() != null) {
             if (CompanionGhostPlacement.offer(action)) return;
             if (CompanionLocalCommands.cancelsPlans(action)) CompanionActionExecutor.cancelPendingPlans(trace, CompanionLocalCommands.cancelReason(text, action));
-            if (!CompanionBlockOrder.COMMAND.equals(action) || heardPlanGeneration == CompanionActionExecutor.currentPlanGeneration())
+            if (!CompanionBlockOrder.COMMAND.equals(action) || heardPlanGeneration == CompanionActionExecutor.currentPlanGeneration()) {
+                OpenRouterClient.recordPlayerOrder(text);
                 runLocalCommand(action, trace, aimed);
+            }
             return;
         }
         // A «подбери» word the registry cannot answer: the model picks from the drops lying here, not a whole plan.
@@ -923,7 +940,10 @@ public final class CompanionChatScreen extends Screen {
 
     /** «Куда идёшь?»: asked of the server, which alone knows his walk; the question and the answer are kept in the model's history like the other local answers. */
     private static boolean answerWhereGoing(String action, String text, String trace) {
-        if (!("companion " + dev.aicompanion.entity.CompanionWhereGoing.ACTION).equals(action)) return false;
+        String asked = "companion " + dev.aicompanion.entity.CompanionWhereGoing.ACTION;
+        // «Что ты делаешь?» is the same kind of question («… now»), answered from the same facts.
+        if (action == null || !action.equals(asked) && !action.equals(asked + " " + dev.aicompanion.entity.CompanionWhereGoing.NOW)) return false;
+        String item = action.substring(asked.length()).strip();
         var client = Minecraft.getInstance();
         var server = client.getSingleplayerServer();
         if (server == null || client.player == null || client.level == null) return false;
@@ -933,7 +953,7 @@ public final class CompanionChatScreen extends Screen {
         server.execute(() -> {
             var player = server.getPlayerList().getPlayer(playerId);
             if (player == null) return;
-            var result = dev.aicompanion.entity.CompanionEvents.executeAction(player, dev.aicompanion.entity.CompanionWhereGoing.ACTION, "", 1);
+            var result = dev.aicompanion.entity.CompanionEvents.executeAction(player, dev.aicompanion.entity.CompanionWhereGoing.ACTION, item, 1);
             client.execute(() -> {
                 if (client.level != world) return;
                 OpenRouterClient.recordLocalExchange(text, result.message());
@@ -947,7 +967,7 @@ public final class CompanionChatScreen extends Screen {
     private static boolean answerAbilities(String action, String text, String trace) {
         String answer = CompanionLocalAnswers.answer(action, text, trace, OpenRouterConfig.CAVE_EXIT.get(), OpenRouterConfig.SAMPLE_ORDER.get(),
                 OpenRouterConfig.BREAK_TARGET.get(), OpenRouterConfig.PLAYER_DEATH_PLACES.get(),
-                OpenRouterConfig.PET_HORSE.get(), OpenRouterConfig.BOAT_CROSSING.get(), CompanionActivityClient.enabled());
+                OpenRouterConfig.PET_HORSE.get(), OpenRouterConfig.BOAT_CROSSING.get(), CompanionActivityClient.enabled(), OpenRouterConfig.ROOM_ENTRY.get());
         if (answer == null) return false;
         addVoiceReply(answer, trace, "local_abilities");
         return true;
@@ -996,12 +1016,13 @@ public final class CompanionChatScreen extends Screen {
     /** When the chat last said the bag note of a stopped sorting. */
     private static long bagNoteAt;
 
-    private void addLine(Component line) {
+    private static void addLine(Component line) {
         appendHistory(line);
-        scrollOffset = 0;
+        // The pipeline also runs for a normal-chat line with his chat closed, so the open screen alone is reset.
+        if (Minecraft.getInstance().screen instanceof CompanionChatScreen chat) chat.scrollOffset = 0;
     }
 
-    private void replaceThinkingLine(Component replacement) {
+    private static void replaceThinkingLine(Component replacement) {
         dropThinkingLine();
         addLine(replacement);
     }

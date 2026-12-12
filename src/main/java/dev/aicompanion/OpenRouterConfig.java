@@ -12,10 +12,23 @@ public final class OpenRouterConfig {
             .comment("Companion name, used in speech and above the character.")
             .define("companionName", CompanionIdentity.DEFAULT_NAME);
 
+    public static final ModConfigSpec.BooleanValue BUILD_LIVE_PREVIEW = BUILDER
+            .comment("Show the building preview as soon as the catalogue opens.")
+            .translation("config.aicompanion.build_live_preview")
+            .define("buildLivePreview", true);
+    public static final ModConfigSpec.IntValue BUILD_PREVIEW_TRANSPARENCY = BUILDER
+            .comment("Building preview transparency while choosing a location, in percent.")
+            .translation("config.aicompanion.build_preview_transparency")
+            .defineInRange("buildPreviewTransparency", 50, 0, 90);
     public static final ModConfigSpec.IntValue SEARCH_RADIUS = BUILDER
             .comment("Maximum independent resource-search and roaming distance, in loaded chunks.")
             .defineInRange("searchRadius", 64, 16, 128);
     public static final ModConfigSpec.BooleanValue AUTONOMOUS_SPEECH = BUILDER.define("autonomousSpeech", true);
+    /** Idea KRPEW (#105): a message in the normal Minecraft chat that names him goes into his own chat. */
+    public static final ModConfigSpec.BooleanValue LISTEN_NORMAL_CHAT = BUILDER
+            .comment("Listen to the normal Minecraft chat: a message that names the companion goes into his own chat and is answered as an address to him. Off: the normal chat is not heard.")
+            .translation("config.aicompanion.listen_normal_chat")
+            .define("listenNormalChat", true);
     public static final ModConfigSpec.BooleanValue ACTIVITY_OFFERS = BUILDER
             .comment("Let Oleg suggest available work and start it after the player agrees.")
             .translation("config.aicompanion.activity_offers")
@@ -188,6 +201,11 @@ public final class OpenRouterConfig {
             .comment("Store into and take from barrels, shulker boxes, furnaces, hoppers and dispensers when asked by name, and sort barrels with the chests. Off: chests only.")
             .translation("config.aicompanion.other_containers")
             .define("otherContainers", true);
+    /** Whether, putting things away on his own, he also uses a chest of the player that already keeps the same group (#268). On unless the player turns it off. */
+    public static final ModConfigSpec.BooleanValue PLAYERS_CHESTS = BUILDER
+            .comment("Putting things away on his own, also use a chest of the player near you that already keeps the same group and has room; nothing is taken from it, a village chest is never used. Off: only his own chests, and a new one when they are full.")
+            .translation("config.aicompanion.players_chests")
+            .define("playersChests", true);
     /** Whether an urgent order («иди ко мне», «стой», «защищай») puts a dig aside for later instead of ending it. On unless the player turns it off. */
     public static final ModConfigSpec.BooleanValue URGENT_ORDER = BUILDER
             .comment("An urgent order (come, stay, guard) interrupts the dig and puts the rest aside; he digs it once he is free. Off: the order ends the dig.")
@@ -260,6 +278,10 @@ public final class OpenRouterConfig {
             .comment("A shut wooden fence gate on his route is opened, walked through and shut behind him, as a door; a gate a redstone signal decides is left alone. Off: a shut gate is a fence to him, as it was, and he goes round it.")
             .translation("config.aicompanion.fence_gates")
             .define("fenceGates", true);
+    public static final ModConfigSpec.BooleanValue ROOM_ENTRY = BUILDER
+            .comment("Enter the player's room through a wooden door on request and close it after crossing.")
+            .translation("config.aicompanion.room_entry")
+            .define("roomEntry", true);
 
     /**
      * Whether he builds a way up to a block no walk reaches (PATH7, #105): a short column of his own soil when the target stands

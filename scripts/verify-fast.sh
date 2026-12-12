@@ -141,7 +141,7 @@ for iteration in $(seq 1 "$repetitions"); do
   log="$reports/fast-$iteration.txt"
   started=$(date +%s)
   set +e
-  run_guarded "$log" "$stall_seconds" "$cap_seconds" ./gradlew --offline --continue -PgameTestShards="$shards" -PshardHeap="$shard_heap" runFastGameTests
+  run_guarded "$log" "$stall_seconds" "$cap_seconds" ./gradlew --offline --continue -PgameTestShards="$shards" -PgameTestShardHeap="$shard_heap" runFastGameTests
   batch_rc=$?
   set -e
   seconds=$(( $(date +%s) - started ))
@@ -161,7 +161,7 @@ for iteration in $(seq 1 "$repetitions"); do
       echo "::warning::shard $shard failed, retrying it alone"
       rm -rf "run/shard-$shard/world" "run/shard-$shard/logs/latest.log"
       set +e
-      run_guarded "$log" "$retry_stall" "$retry_cap" ./gradlew --offline "runGameTestShard$shard" -PgameTestShards="$shards" -PshardHeap="$shard_heap"
+      run_guarded "$log" "$retry_stall" "$retry_cap" ./gradlew --offline "runGameTestShard$shard" -PgameTestShards="$shards" -PgameTestShardHeap="$shard_heap"
       retry_rc=$?
       set -e
       retried=$(( retried + 1 ))
