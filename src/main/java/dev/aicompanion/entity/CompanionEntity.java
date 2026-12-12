@@ -1269,8 +1269,8 @@ public final class CompanionEntity extends PathfinderMob implements Container {
         // Back on his feet and with nothing ordered: his own things are the first work (death recovery).
         if (!deathTrip.active() && tickCount % 20 == 0 && !work.isActive() && !gatheringLogs && !gatheringDirt && !roomShelter.holding()
                 && getTarget() == null && inventoryViewers == 0 && !isPassenger() && !hasPendingLoot()
-                && !temporaryDescent.isActive() && !temporaryDescent.isRecovering()
                 && !temporaryPillar.isActive() && !temporaryPillar.isRecovering()
+                && !temporaryDescent.isActive() && !temporaryDescent.isRecovering()
                 && !CompanionAgenda.suppressesDeeds(this)) deathTrip.begin();
         // In a boat or minecart vanilla switches off every walking goal: the order would hang without even a timeout.
         // Like a player, step out to work; just riding along stays allowed.

@@ -590,11 +590,11 @@ public final class CompanionPlanRunner {
         Pending pending;
         /** What a build_portal step was short of and is got for it: once each. */
         final java.util.Set<String> gotForPortal = new java.util.HashSet<>();
-        /** The ore steps whose count was already resolved against the world: asked once each, not again at every retry. */
-        final java.util.Set<Integer> oreResolved = new java.util.HashSet<>();
         /** The build_portal step put back after the obtain_item inserted for it, and the item it lacked. */
         PlannedAction builtAfter;
         String builtFor;
+        /** The ore steps whose count was already resolved against the world: asked once each, not again at every retry. */
+        final java.util.Set<Integer> oreResolved = new java.util.HashSet<>();
         /** The shortage line of a fish step whose rod is being got: said if the rod cannot be got either. */
         String builtBecause;
         Run(List<PlannedAction> plan, Port port) { this.plan = new ArrayList<>(plan); this.port = port; }
