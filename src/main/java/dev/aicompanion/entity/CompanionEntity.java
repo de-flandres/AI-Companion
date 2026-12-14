@@ -1043,6 +1043,8 @@ public final class CompanionEntity extends PathfinderMob implements Container {
     public boolean didLastTaskSucceed() { return lastTaskSucceeded; }
 
     public CompanionObtain.Plan obtainPlan(String item, int count) { return bag.obtainPlan(item, count); }
+    /** What the world about him really gives of the item by the one reach answer (CompanionReach); null where it is not about blocks. */
+    public CompanionReach.Available obtainAvailable(String item) { return bag.availableFor(this, item); }
     public int carriedCount(String item) { return bag.carriedCount(item); }
     public CompanionActionResult carriedCheck(String item, int count) { return bag.carriedCheck(item, count); }
     public String getStoredItemsSummary() { return bag.getStoredItemsSummary(); }
@@ -1117,10 +1119,7 @@ public final class CompanionEntity extends PathfinderMob implements Container {
         else moveTowardsClosestSpace(getX(), (box.minY + box.maxY) / 2.0D, getZ());
     }
 
-    /**
-     * The nearest place he fits, nearest first, three blocks at most (the owner allowed this short step, 01.11; no farther: stuck
-     * in a mine he does not land beside the player). A last resort for the walls a push cannot get him out of.
-     */
+    /** The nearest place he fits, nearest first, three blocks at most (the owner allowed this short step, 01.11; no farther: stuck */
     private void placeAtFreeSpot() {
         var box = getBoundingBox();
         for (double distance : STUCK_SEARCH) {
