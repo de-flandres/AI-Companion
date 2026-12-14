@@ -140,6 +140,10 @@ public final class CompanionEntity extends PathfinderMob implements Container {
     int inventoryViewers;
     final NonNullList<ItemStack> companionInventory = NonNullList.withSize(27, ItemStack.EMPTY);
     final CompanionPillar temporaryPillar = new CompanionPillar(this);
+    /** A floor across a gap (PATH7): laid of what he carries, taken back when he comes home. */
+    final CompanionBridge temporaryBridge = new CompanionBridge(this);
+    /** A stair down of his own soil (PATH7): for a drop below him where no walk and no column reach, taken back when he is up. */
+    final CompanionDescent temporaryDescent = new CompanionDescent(this);
     final CompanionTreeDescent treeDescent = new CompanionTreeDescent(this);
     final CompanionWork work = new CompanionWork(this);
     public CompanionMineSite mineSite() { return work.mine; }
@@ -752,6 +756,13 @@ public final class CompanionEntity extends PathfinderMob implements Container {
     public int getTemporarySupportCount() { return temporaryPillar.supportCount(); }
     /** The column of his own soil, for a check that watches it climb (the GameTest of the feet under it). */
     public CompanionPillar temporaryPillar() { return temporaryPillar; }
+    /** Read only, for the GameTest observer: the cells of his own floor across a gap, and its way back. */
+    public int getTemporaryBridgeCount() { return temporaryBridge.supportCount(); }
+    public boolean isRecoveringBridge() { return temporaryBridge.isRecovering(); }
+    /** Read only, for the GameTest observer: the cells of his stair down, and its way back. */
+    public int getTemporaryDescentCount() { return temporaryDescent.supportCount(); }
+    public boolean isRecoveringDescent() { return temporaryDescent.isRecovering(); }
+    public java.util.List<BlockPos> temporaryDescentCells() { return temporaryDescent.cells(); }
     public boolean isRecoveringSupports() { return temporaryPillar.isRecovering(); }
 
     public boolean isWorking() { return work.isActive(); }
@@ -771,7 +782,8 @@ public final class CompanionEntity extends PathfinderMob implements Container {
     /** The work's own craft step, for the GameTest observer: a stack into a hand only after the bag said it has no cell. */
     public CompanionActionResult craftHoldingIfTheBagIsFull(String itemId, int count) { return work.items.craftFromBagMakingRoom(itemId, count); }
     public String watchDetail() { return diagnosticState(); }
-    public boolean isVisiblyBusy() { return isSwingingAtBlock() || digBreaking.swinging() || isMiningAnimation() || actionAnimation() != 0 || eatTicks > 0 || temporaryPillar.isActive() || temporaryPillar.isRecovering(); }
+    public boolean isVisiblyBusy() { return isSwingingAtBlock() || digBreaking.swinging() || isMiningAnimation() || actionAnimation() != 0 || eatTicks > 0 || temporaryPillar.isActive() || temporaryPillar.isRecovering()
+                || temporaryBridge.isActive() || temporaryBridge.isRecovering() || temporaryDescent.isActive() || temporaryDescent.isRecovering(); }
     public void enableProtectionForWork() { protecting = true; entityData.set(DATA_PROTECTING, true); }
     public long activeWorkId() { return work.activeTaskId(); }
     public CompanionFurnaceBatches batches() { return batches; }
@@ -785,11 +797,12 @@ public final class CompanionEntity extends PathfinderMob implements Container {
     /** The last finished work's result, saved with him: the goal reads from it what was handed over before a reload. */
     CompanionActionResult completedWorkResult() { return work.completedResult; }
     public boolean hasActiveWorkOrder() {
-        return gatheringLogs || gatheringDirt || work.isActive() || temporaryPillar.isActive() || temporaryPillar.isRecovering();
+        return gatheringLogs || gatheringDirt || work.isActive() || temporaryPillar.isActive() || temporaryPillar.isRecovering()
+                || temporaryBridge.isActive() || temporaryBridge.isRecovering() || temporaryDescent.isActive() || temporaryDescent.isRecovering();
     }
-    boolean isGatheringWoodForWork() { return gatheringLogs || supportSoilTask || temporaryPillar.isRecovering(); }
-    boolean canWorkNow() { return inventoryViewers == 0 && !temporaryPillar.isRecovering(); }
-    void syncWorkState() { entityData.set(DATA_GATHERING_LOGS, gatheringLogs || gatheringDirt || temporaryPillar.isRecovering() || work.isActive() || loot.hasPending() || recovery.active()); }
+    boolean isGatheringWoodForWork() { return gatheringLogs || supportSoilTask || temporaryPillar.isRecovering() || temporaryBridge.isRecovering(); }
+    boolean canWorkNow() { return inventoryViewers == 0 && !temporaryPillar.isRecovering() && !temporaryBridge.isRecovering() && !temporaryDescent.isRecovering(); }
+    void syncWorkState() { entityData.set(DATA_GATHERING_LOGS, gatheringLogs || gatheringDirt || temporaryPillar.isRecovering() || temporaryBridge.isRecovering() || temporaryDescent.isRecovering() || work.isActive() || loot.hasPending() || recovery.active()); }
     public boolean isMiningAnimation() { return entityData.get(DATA_MINING); }
     void miningAnimation(boolean value) { entityData.set(DATA_MINING, value); }
     public int actionAnimation() { return level().getGameTime() < entityData.get(DATA_ACTION_UNTIL) ? entityData.get(DATA_ACTION) : 0; }
@@ -1240,6 +1253,7 @@ public final class CompanionEntity extends PathfinderMob implements Container {
         loot.tickNearby();
         // A column held for the drop it was the way to climbs to it and comes back once it is in his bag (CompanionPillar.tickHeld).
         temporaryPillar.tickHeld();
+        temporaryBridge.tickHeld();
         if (level() instanceof ServerLevel serverLevel) playersThings.tick(serverLevel);
         recovery.observe(); gathering.watchWork();
         work.watchChase();
