@@ -181,6 +181,8 @@ public final class CompanionEntity extends PathfinderMob implements Container {
     boolean digThroughOn = true; // a wall of natural ground on a route is dug through when the way round is twice as long (CompanionDigging; the player's setting, not saved)
     boolean lavaBridgeOn = true; // narrow lava on a route is bridged with his blocks (CompanionMoves.bridge; the player's setting, not saved)
     /** Whether «подбери» looks at the ground first, and how far around him (the player's setting, not saved). */
+    /** Whether he builds a way up to a block no walk reaches (idea PATH7, #105): on unless the player turns it off. */
+    private boolean buildWayOn = true;
     private boolean pickUpNearby = true;
     private int pickUpRadius = 16;
     /** Whether the long goal of a diamond mine may be taken (the player's setting, not saved: it is sent again on joining). */
@@ -642,10 +644,7 @@ public final class CompanionEntity extends PathfinderMob implements Container {
                 .build());
     }
 
-    /**
-     * Client only: whether his owner wants him outlined through walls right now (set by the client marker, CompanionMarker).
-     * The server never asks it, so nothing is synced and nobody else sees the outline.
-     */
+    /** Client only: whether his owner wants him outlined through walls right now (set by the client marker, CompanionMarker). */
     public static java.util.function.Predicate<CompanionEntity> clientOutline = companion -> false;
     @Override public boolean isCurrentlyGlowing() { return super.isCurrentlyGlowing() || level().isClientSide && clientOutline.test(this); }
     @Override public int getTeamColor() { return level().isClientSide && getTeam() == null && clientOutline.test(this) ? 0xFFD54A : super.getTeamColor(); }
@@ -751,6 +750,8 @@ public final class CompanionEntity extends PathfinderMob implements Container {
     public boolean isGatheringTask() { return isGatheringLogs(); }
 
     public int getTemporarySupportCount() { return temporaryPillar.supportCount(); }
+    /** The column of his own soil, for a check that watches it climb (the GameTest of the feet under it). */
+    public CompanionPillar temporaryPillar() { return temporaryPillar; }
     public boolean isRecoveringSupports() { return temporaryPillar.isRecovering(); }
 
     public boolean isWorking() { return work.isActive(); }
@@ -855,6 +856,9 @@ public final class CompanionEntity extends PathfinderMob implements Container {
     public void setColumnDescent(boolean on) { treeDescent.columnOn = on; }
     /** A shut gate in the cell he stands in, opened before the game's movement control reads its 1.5-high shape as a step. */
     boolean openGateUnder() { return gateGoal.openUnder(); }
+    /** Whether he builds a way up to a block no walk reaches (the player can turn it off in the settings). */
+    public boolean buildWay() { return buildWayOn; }
+    public void setBuildWay(boolean on) { buildWayOn = on; }
     /** Whether «подбери» takes what lies on the ground around him, and how far the scan goes (the player's setting). */
     public boolean pickUpNearby() { return pickUpNearby; }
     public int pickUpRadius() { return pickUpRadius; }
@@ -877,7 +881,7 @@ public final class CompanionEntity extends PathfinderMob implements Container {
     /** Like a player, finish the block under the axe before walking off to a drop; walking away would reset its cracks. */
     boolean isSwingingAtBlock() { return woodBreaking.swinging() || dirtBreaking.swinging() || work.swinging(); }
     public int abandonedWoodSwings() { return woodBreaking.abandoned(); }
-    boolean hasPendingLoot() { return loot.hasPending(); }
+    public boolean hasPendingLoot() { return loot.hasPending(); }
     /** What an animal or monster he killed drops is his to pick up, like his harvest (public for the GameTests that lay a drop). */
     public void claimDrops(java.util.Collection<net.minecraft.world.entity.item.ItemEntity> drops) { loot.claim(drops); }
     void storeLoot(ItemStack offered) { storeInCompanionInventory(offered); refreshInventorySummary(); }
@@ -937,10 +941,7 @@ public final class CompanionEntity extends PathfinderMob implements Container {
         return startWork(action, item, count, "near_player");
     }
 
-    /**
-     * «Запомни это место, дача»: saves the point he stands on as a named marker of the player. The same name again
-     * moves that marker; a full list loses its oldest one, and the answer names it. Off: the word is not taken.
-     */
+    /** «Запомни это место, дача»: saves the point he stands on as a named marker of the player. The same name again */
     public CompanionActionResult rememberPlace(String name) {
         if (!markersEnabled) return CompanionActionResult.failed("Метки на карте выключены.");
         if (!(level() instanceof ServerLevel level)) return CompanionActionResult.failed("Для метки нужен загруженный мир.");
@@ -1072,10 +1073,7 @@ public final class CompanionEntity extends PathfinderMob implements Container {
 
     int nextWaterJump, lastInWaterTick = -100;
     float jumpPower() { return getJumpPower(); }
-    /**
-     * A mob moves by the square of its speed (the move control sets it and also feeds it in as the push): 0.316 walks at a player's
-     * 0.2158 blocks a tick, but the sprint's +30% would make 0.365 where a player's is 0.2806. The square root of 1.3 gives it.
-     */
+    /** A mob moves by the square of its speed (the move control sets it and also feeds it in as the push): 0.316 walks at a player's */
     @Override public void setSpeed(float speed) { super.setSpeed(isSprinting() ? speed / 1.1402F : speed); }
     /** How hard he is pushed out of blocks sideways, and how high he jumps when the only way out is up. */
     private static final double STUCK_PUSH = 0.2D;
@@ -1241,6 +1239,8 @@ public final class CompanionEntity extends PathfinderMob implements Container {
         // His eye of ender in the air, and the one that fell: every tick, whatever has his legs (CompanionCourse.watch).
         work.course.watch();
         loot.tickNearby();
+        // A column held for the drop it was the way to climbs to it and comes back once it is in his bag (CompanionPillar.tickHeld).
+        temporaryPillar.tickHeld();
         if (level() instanceof ServerLevel serverLevel) playersThings.tick(serverLevel);
         recovery.observe(); gathering.watchWork();
         work.watchChase();
