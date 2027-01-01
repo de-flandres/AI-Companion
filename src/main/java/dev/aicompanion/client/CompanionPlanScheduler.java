@@ -16,6 +16,8 @@ import java.util.concurrent.ConcurrentLinkedQueue;
  */
 public final class CompanionPlanScheduler {
     private static final Map<MinecraftServer, CompanionPlanScheduler> PER_SERVER = new ConcurrentHashMap<>();
+    /** Server ticks in a second: a pause is counted in ticks, as the game runs them. */
+    static final int TICKS_PER_SECOND = 20;
 
     private record Sleeper(int wakeTick, CompletableFuture<Void> wake) { }
     private final Queue<Sleeper> sleepers = new ConcurrentLinkedQueue<>();
@@ -53,7 +55,7 @@ public final class CompanionPlanScheduler {
     CompletableFuture<Void> pause(int seconds) {
         CompletableFuture<Void> wake = new CompletableFuture<>();
         if (stopped || !server.isRunning()) wake.completeExceptionally(new IllegalStateException("Мир закрыт, поручение остановлено."));
-        else sleepers.add(new Sleeper(server.getTickCount() + seconds * 20, wake));
+        else sleepers.add(new Sleeper(server.getTickCount() + seconds * TICKS_PER_SECOND, wake));
         return wake;
     }
 
@@ -61,7 +63,7 @@ public final class CompanionPlanScheduler {
     public static void tick(ServerTickEvent.Post event) {
         MinecraftServer current = event.getServer();
         CompanionParkLink.watchAll(current);
-        if (current.getTickCount() % 20 == 0) CompanionParkLink.tickAll(current);
+        if (current.getTickCount() % TICKS_PER_SECOND == 0) CompanionParkLink.tickAll(current);
         for (var entry : List.copyOf(PER_SERVER.entrySet())) {
             if (entry.getKey() == current || entry.getKey().isRunning()) continue;
             PER_SERVER.remove(entry.getKey());
