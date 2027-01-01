@@ -9,6 +9,7 @@ import dev.aicompanion.entity.CompanionActionResult.Status;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.ItemTags;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
@@ -134,8 +135,6 @@ public final class CompanionPlanRunner {
     }
 
     private CompanionPlanRunner() { }
-
-    private static boolean isWork(String type) { return CompanionPlanVerdict.isWork(type); }
 
     public static Verdict decide(PlannedAction action, Attempt attempt, State before, State after, List<PlannedAction> later,
                                  boolean retried, int recoveries, boolean cancelled) {
@@ -375,7 +374,7 @@ public final class CompanionPlanRunner {
         Port port = run.port;
         int number = index + 1;
         // Pillar descent, loot pickup and similar tails of the previous step end before the next order.
-        boolean settle = isWork(action.type()) && (index > 0 || retried);
+        boolean settle = CompanionPlanVerdict.isWork(action.type()) && (index > 0 || retried);
         // A hand-over turned away was put off till later («Закончу дело — посмотрю»): it waits for the end of that work, however long; a cancel ends it.
         int wait = retried && "give_items".equals(action.type()) ? Integer.MAX_VALUE : IDLE_WAIT_SECONDS;
         return (settle ? idle(port, action, wait) : port.state(action)).thenCompose(before -> {
@@ -793,4 +792,7 @@ public final class CompanionPlanRunner {
                 : port.pause(1).thenCompose(unused -> idle(port, action, seconds - 1)));
     }
 
+
+    /** What the chain's steps bring to the bag, as the port's craft lack reads it (CompanionPlanHaul). */
+    static List<ItemStack> haul(List<PlannedAction> steps, Item lacked) { return CompanionPlanHaul.haul(steps, lacked); }
 }
